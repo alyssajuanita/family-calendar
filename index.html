@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fall 2026 Family Sports Calendar</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-golf:       #2a78d6;
+    --series-softball:   #eb6834;
+    --series-volleyball: #1baf7a;
+  }
+  /* Dark mode only activates via the explicit "Toggle dark mode" button below —
+     it deliberately does NOT follow the OS/browser prefers-color-scheme setting,
+     so this page always starts in a known, fully-styled light theme regardless
+     of the viewer's system dark-mode setting. */
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page-plane:     #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --series-golf:       #3987e5;
+    --series-softball:   #d95926;
+    --series-volleyball: #199e70;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+    color: var(--text-primary);
+    font-size: 19px;
+  }
+  .viz-root { padding: 28px 22px 70px; max-width: 1500px; margin: 0 auto; }
+
+  header.page-head { margin-bottom: 22px; }
+  header.page-head h1 { font-size: 30px; margin: 0 0 8px; line-height: 1.2; }
+  header.page-head p { margin: 0; color: var(--text-secondary); font-size: 18px; line-height: 1.5; }
+
+  .theme-toggle {
+    position: absolute; top: 22px; right: 22px;
+    font-size: 13px; color: var(--text-secondary);
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer;
+  }
+
+  /* Simple static color key — no clicking needed */
+  .key {
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 26px;
+  }
+  .key-title { font-weight: 700; font-size: 16px; color: var(--text-secondary); margin-bottom: 2px; }
+  .key-row { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+  .key-swatch { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+
+  .month-heading {
+    font-size: 26px;
+    font-weight: 800;
+    margin: 40px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 3px solid var(--baseline);
+  }
+  .month-heading:first-of-type { margin-top: 0; }
+
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    background: var(--gridline);
+    border: 1px solid var(--gridline);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .cal-dow {
+    background: var(--surface-1);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  .cal-cell {
+    background: var(--page-plane);
+    min-width: 0;
+    min-height: 60px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cal-cell.has-events { background: var(--surface-1); }
+  .cal-cell.today { box-shadow: inset 0 0 0 3px var(--text-primary); }
+  .day-num {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+  .cal-cell.today .day-num {
+    color: var(--text-primary);
+  }
+  .today-flag {
+    display: inline-block;
+    background: var(--text-primary);
+    color: var(--surface-1);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  .event-chip {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-left: 7px solid var(--card-color, var(--baseline));
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .chip-who {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+    background: var(--card-color, var(--baseline));
+    padding: 2px 7px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+  }
+  .chip-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    margin: 0 0 3px;
+    line-height: 1.3;
+  }
+  .chip-meta {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+  .chip-meta .meta-icon { display: inline-block; width: 1.3em; }
+
+  footer.note {
+    margin-top: 26px; font-size: 15px; color: var(--text-muted); line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <button class="theme-toggle" id="themeToggle" type="button">Toggle dark mode</button>
+  <header class="page-head">
+    <h1>Fall 2026 Family Sports Calendar</h1>
+    <p>Every golf, softball, and volleyball date for Betsy &amp; Tenley, Maylee, and Scarlett — August 10 through October 22, 2026. Just scroll down through the calendar below — everything you need is written right on each day, nothing to click.</p>
+  </header>
+
+  <div class="key">
+    <div class="key-title">Color key</div>
+    <div class="key-row"><span class="key-swatch" style="background:var(--series-golf)"></span> Blue = Betsy &amp; Tenley — Golf</div>
+    <div class="key-row"><span class="key-swatch" style="background:var(--series-softball)"></span> Orange = Maylee — Softball</div>
+    <div class="key-row"><span class="key-swatch" style="background:var(--series-volleyball)"></span> Green = Scarlett — Volleyball</div>
+  </div>
+
+  <div id="calendars"></div>
+
+  <footer class="note">Golf dates come from the Staley schedule (printed "2025" but confirmed as Fall 2026). Volleyball dates come from ArbiterLive for Scarlett's JV team at Smithville. Double-check any "TBD" locations or times closer to the date.</footer>
+</div>
+
+<script>
+const KIDS = {
+  golf: { label: "Betsy & Tenley — Golf", color: "golf" },
+  softball: { label: "Maylee — Softball", color: "softball" },
+  volleyball: { label: "Scarlett — Volleyball", color: "volleyball" }
+};
+
+// All dates are ISO yyyy-mm-dd, Fall 2026 (confirmed by Alyssa).
+const EVENTS = [
+  // ---- Golf: Betsy & Tenley ----
+  { date: "2026-08-10", kid: "golf", title: "Golf Starts", time: "3:00–5:00 PM", location: "Staley Farms" },
+  { date: "2026-09-02", kid: "golf", title: "LSN JV Tournament", time: "", location: "Fred Arbanas" },
+  { date: "2026-09-03", kid: "golf", title: "Staley Tournament", time: "9:00 AM", location: "Hodge" },
+  { date: "2026-09-08", kid: "golf", title: "BSS Tournament", time: "", location: "Lakewood Oaks" },
+  { date: "2026-09-08", kid: "golf", title: "OP JV Tournament", time: "", location: "Paradise Pointe" },
+  { date: "2026-09-10", kid: "golf", title: "Match vs LN", time: "2:00 PM", location: "Staley Farms" },
+  { date: "2026-09-14", kid: "golf", title: "OP Tournament", time: "", location: "Paradise" },
+  { date: "2026-09-14", kid: "golf", title: "LN JV Tournament", time: "8:00 AM", location: "Winterstone" },
+  { date: "2026-09-15", kid: "golf", title: "Match vs Ray Pec (18)", time: "1:00 PM", location: "Creekmore" },
+  { date: "2026-09-21", kid: "golf", title: "LSW Invite", time: "", location: "Fred Arbanis" },
+  { date: "2026-09-21", kid: "golf", title: "PC Tournament", time: "", location: "Shiloh Springs" },
+  { date: "2026-09-22", kid: "golf", title: "BVSW Tournament", time: "", location: "" },
+  { date: "2026-09-24", kid: "golf", title: "LSW JV Tournament", time: "", location: "Minor Park" },
+  { date: "2026-09-25", kid: "golf", title: "Supt Cup", time: "", location: "TBD" },
+  { date: "2026-09-28", kid: "golf", title: "LN Tournament", time: "8:30 AM", location: "Winterstone" },
+  { date: "2026-09-30", kid: "golf", title: "Homecoming Parade", time: "6:00 PM", location: "" },
+  { date: "2026-10-05", kid: "golf", title: "Conference", time: "", location: "Fred Arbanas" },
+  { date: "2026-10-07", kid: "golf", title: "Match vs Ray Pec — Senior Night", time: "2:00 PM", location: "Staley" },
+  { date: "2026-10-12", kid: "golf", title: "Districts", time: "", location: "TBD" },
+  { date: "2026-10-19", kid: "golf", title: "State", time: "", location: "Rivercut" },
+  { date: "2026-10-20", kid: "golf", title: "State", time: "", location: "Rivercut" },
+  { date: "2026-10-22", kid: "golf", title: "Banquet", time: "5:00 PM", location: "SEC" },
+
+  // ---- Softball: Maylee ----
+  { date: "2026-08-31", kid: "softball", title: "Legacy vs GV & FO", time: "4:00 PM and 5:30 PM", location: "Field 1" },
+  { date: "2026-09-01", kid: "softball", title: "Legacy vs LSN", time: "4:00 PM", location: "Field 1" },
+  { date: "2026-09-02", kid: "softball", title: "Legacy Bracket Play", time: "4:00 PM and 5:30 PM", location: "" },
+  { date: "2026-09-08", kid: "softball", title: "Home vs Staley", time: "4:00 PM", location: "Main Field" },
+  { date: "2026-09-14", kid: "softball", title: "Home vs Blue Springs", time: "5:00 PM", location: "" },
+  { date: "2026-09-15", kid: "softball", title: "Home vs Lee's Summit", time: "5:00 PM", location: "" },
+  { date: "2026-09-17", kid: "softball", title: "Away at Blue Springs South", time: "4:30 PM", location: "" },
+  { date: "2026-09-21", kid: "softball", title: "Away at Ray-Pec", time: "5:00 PM", location: "Note: may change to 4:30 PM" },
+  { date: "2026-09-22", kid: "softball", title: "Home vs Lee's Summit West", time: "5:00 PM", location: "" },
+  { date: "2026-09-24", kid: "softball", title: "Away at Staley", time: "4:00 PM", location: "" },
+  { date: "2026-09-26", kid: "softball", title: "LSN Tourney at LSN — Homecoming (“Defeat All Cancer”)", time: "8:30 AM, 10:00 AM, and 11:30 AM", location: "LSN" },
+  { date: "2026-09-28", kid: "softball", title: "Home vs Kearney", time: "4:00 PM", location: "Main Field" },
+  { date: "2026-09-29", kid: "softball", title: "Away at Blue Springs", time: "4:00 PM", location: "" },
+  { date: "2026-10-01", kid: "softball", title: "Home vs Ray-Pec — Senior Night", time: "5:00 PM", location: "" },
+  { date: "2026-10-05", kid: "softball", title: "Home vs Blue Springs South", time: "5:00 PM", location: "" },
+  { date: "2026-10-06", kid: "softball", title: "Away at Lee's Summit", time: "4:00 PM", location: "East Trails Middle" },
+  { date: "2026-10-08", kid: "softball", title: "Away at Lee's Summit West", time: "4:00 PM", location: "" },
+
+  // ---- Volleyball: Scarlett (JV, Smithville) ----
+  { date: "2026-08-27", kid: "volleyball", title: "Away at St. Joseph Central HS", time: "5:00 PM", location: "St. Joseph Central HS, Main Gym" },
+  { date: "2026-09-03", kid: "volleyball", title: "Away at Grandview HS – JV", time: "5:30 PM", location: "Grandview HS, North Gym" },
+  { date: "2026-09-08", kid: "volleyball", title: "Home vs Winnetonka HS", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-09-10", kid: "volleyball", title: "Away at St. Joseph Central HS (plus 1 other team)", time: "5:00 PM", location: "Staley HS, Staley Aux Gym" },
+  { date: "2026-09-15", kid: "volleyball", title: "Away at Raytown South HS", time: "5:30 PM", location: "Raytown South HS, Main Gym" },
+  { date: "2026-09-17", kid: "volleyball", title: "Away at Kearney HS", time: "5:30 PM", location: "Kearney HS, New Main Gym" },
+  { date: "2026-09-21", kid: "volleyball", title: "Away at Raymore-Peculiar HS", time: "5:00 PM", location: "RPHS Main Gym" },
+  { date: "2026-09-22", kid: "volleyball", title: "Home vs Ruskin HS", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-09-28", kid: "volleyball", title: "Home vs Park Hill South HS", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-09-29", kid: "volleyball", title: "Home vs Raytown South HS", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-10-01", kid: "volleyball", title: "Home vs Grandview HS – JV", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-10-05", kid: "volleyball", title: "Away at Oak Park HS – JV (plus 1 other team)", time: "5:00 PM", location: "Oak Park HS, AUX Gym" },
+  { date: "2026-10-06", kid: "volleyball", title: "Home vs Kearney HS", time: "5:30 PM", location: "Smithville HS, Main Gym" },
+  { date: "2026-10-08", kid: "volleyball", title: "Away at Winnetonka HS", time: "5:30 PM", location: "Winnetonka HS, Main Gym" },
+  { date: "2026-10-14", kid: "volleyball", title: "Away at St. Michael the Archangel HS", time: "5:30 PM", location: "St. Michael the Archangel HS" },
+  { date: "2026-10-15", kid: "volleyball", title: "Away at Ruskin HS", time: "5:30 PM", location: "Ruskin HS, Main Gym" }
+];
+
+const TODAY_STR = "2026-08-20"; // fixed reference date
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = [
+  { year: 2026, month: 7, label: "August 2026" },   // month is 0-indexed: 7 = August
+  { year: 2026, month: 8, label: "September 2026" },
+  { year: 2026, month: 9, label: "October 2026" }
+];
+
+function eventsByDate() {
+  const map = {};
+  EVENTS.forEach(e => { (map[e.date] = map[e.date] || []).push(e); });
+  return map;
+}
+
+function buildEventChip(e) {
+  const k = KIDS[e.kid];
+  const chip = document.createElement("div");
+  chip.className = "event-chip";
+  chip.style.setProperty("--card-color", "var(--series-" + k.color + ")");
+
+  const who = document.createElement("div");
+  who.className = "chip-who";
+  who.textContent = k.label;
+  chip.appendChild(who);
+
+  const title = document.createElement("div");
+  title.className = "chip-title";
+  title.textContent = e.title;
+  chip.appendChild(title);
+
+  const metaParts = [];
+  if (e.time) metaParts.push('<span class="meta-icon">🕒</span>' + e.time);
+  if (e.location) metaParts.push('<span class="meta-icon">📍</span>' + e.location);
+  if (metaParts.length) {
+    const meta = document.createElement("div");
+    meta.className = "chip-meta";
+    meta.innerHTML = metaParts.join("<br>");
+    chip.appendChild(meta);
+  }
+  return chip;
+}
+
+function render() {
+  const root = document.getElementById("calendars");
+  root.innerHTML = "";
+  const byDate = eventsByDate();
+
+  MONTHS.forEach(({ year, month, label }) => {
+    const heading = document.createElement("div");
+    heading.className = "month-heading";
+    heading.textContent = label;
+    root.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.className = "cal-grid";
+
+    DOW.forEach(d => {
+      const dow = document.createElement("div");
+      dow.className = "cal-dow";
+      dow.textContent = d;
+      grid.appendChild(dow);
+    });
+
+    const firstDow = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+
+    for (let i = 0; i < totalCells; i++) {
+      const dayNum = i - firstDow + 1;
+      const cell = document.createElement("div");
+
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        cell.className = "cal-cell";
+        grid.appendChild(cell);
+        continue;
+      }
+
+      const dateStr = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(dayNum).padStart(2, "0");
+      const evs = (byDate[dateStr] || []).slice().sort((a, b) => a.kid.localeCompare(b.kid));
+      const isToday = dateStr === TODAY_STR;
+
+      cell.className = "cal-cell" + (evs.length ? " has-events" : "") + (isToday ? " today" : "");
+
+      const num = document.createElement("div");
+      num.className = "day-num";
+      num.innerHTML = dayNum + (isToday ? '<span class="today-flag">TODAY</span>' : "");
+      cell.appendChild(num);
+
+      evs.forEach(e => cell.appendChild(buildEventChip(e)));
+      grid.appendChild(cell);
+    }
+
+    root.appendChild(grid);
+  });
+}
+
+let manualTheme = null;
+document.getElementById("themeToggle").addEventListener("click", () => {
+  manualTheme = manualTheme === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", manualTheme);
+});
+
+render();
+</script>
+</body>
+</html>
